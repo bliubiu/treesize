@@ -123,9 +123,6 @@ pub fn painter_dot(ui: &mut egui::Ui, color: Color32) {
     painter.circle_filled(rect.center(), 4.0, color);
 }
 
-/// 在 ui 中绘制指定颜色的小圆点
-pub fn painter_dot_color(ui: &mut egui::Ui, color: Color32) { painter_dot(ui, color); }
-
 /// 统一空状态（带绘制图标）
 ///
 /// 颜色全部取自主题（`ThemeColors`），随明暗主题自动切换，不再硬编码灰阶。
@@ -185,19 +182,6 @@ pub fn truncate_name(name: &str, max_chars: usize) -> String {
         let prefix: String = name.chars().take(max_chars - 1).collect();
         format!("{}…", prefix)
     }
-}
-
-/// 格式化千位分隔数字（如 142530 → "142,530"）
-pub fn _format_thousands(n: u64) -> String {
-    let s = n.to_string();
-    let mut result = String::new();
-    for (i, c) in s.chars().rev().enumerate() {
-        if i > 0 && i % 3 == 0 {
-            result.push(',');
-        }
-        result.push(c);
-    }
-    result.chars().rev().collect()
 }
 
 /// 表格中的占比条 cell（自定义填充色）

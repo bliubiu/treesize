@@ -7,11 +7,16 @@ use std::path::Path;
 use crate::domain::scan_engine::ScanEngineType;
 
 pub mod dir_reader;
+pub mod fs_entry_source;
 pub mod fs_scanner;
+pub mod hashing;
 pub mod history_storage;
+pub mod line_diff_engine;
 pub mod logging;
 pub mod memory_monitor;
 pub mod scan_diagnostics;
+pub mod sync_executor;
+pub mod text_source;
 pub mod volume_usage;
 
 // Windows 快速目录枚举（FileIdExtdDirectoryInfo）
@@ -26,9 +31,14 @@ pub mod ntfs_reader;
 #[cfg(target_os = "windows")]
 pub mod usn_scanner;
 
+pub use fs_entry_source::FsEntrySource;
 pub use fs_scanner::FsScanEngine;
+pub use hashing::{hash_file, hash_head, Blake3Hasher};
 pub use history_storage::HistoryStorage;
+pub use line_diff_engine::SimilarEngine;
 pub use memory_monitor::MemoryMonitor;
+pub use sync_executor::{fs_path, FsSyncSink};
+pub use text_source::FsTextSource;
 #[cfg(target_os = "windows")]
 pub use mft_scanner::MftScanEngine;
 #[cfg(target_os = "windows")]

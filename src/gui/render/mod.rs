@@ -2,8 +2,10 @@
 
 pub mod classify;
 pub mod collect;
+pub mod compare;
 pub mod dashboard;
 pub mod duplicates;
+pub mod sync_panel;
 pub mod topn;
 pub mod tree;
 pub mod trend;

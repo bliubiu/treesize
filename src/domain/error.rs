@@ -17,6 +17,15 @@ pub enum DomainError {
     #[error("扫描失败：{0}")]
     ScanFailed(String),
 
+    #[error("对比失败：{0}")]
+    DiffFailed(String),
+
+    #[error("同步失败：{0}")]
+    SyncFailed(String),
+
+    #[error("同步被安全策略阻止：{0}")]
+    SyncBlocked(String),
+
     #[error("IO 错误：{0}")]
     Io(#[from] std::io::Error),
 

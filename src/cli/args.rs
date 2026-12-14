@@ -44,7 +44,13 @@ pub enum OutputFormat {
 /// 集成 WizTree、TreeSize Free、WinDirStat 等工具的优势，
 /// 提供树形目录、Treemap、多维报表、文件分类统计、重复文件扫描。
 #[derive(Parser, Debug, Serialize, Deserialize)]
-#[command(name = "treesize", version, about, long_about = None)]
+#[command(
+    name = "treesize",
+    version,
+    about,
+    long_about = None,
+    after_help = "对比与同步子命令：\n  treesize diff LEFT RIGHT [--format unified|side-by-side|json|csv]\n  treesize diff-dir LEFT RIGHT [--compare size|mtime|hash] [--only different]\n  treesize sync SOURCE TARGET [--mode update|mirror] [--execute] [--delete-mode trash|permanent]\n\n完整参数：treesize diff --help / treesize diff-dir --help / treesize sync --help"
+)]
 pub struct CliArgs {
     /// 待扫描的路径（默认当前目录）
     #[arg(value_name = "PATH")]

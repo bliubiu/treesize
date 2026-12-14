@@ -9,6 +9,12 @@ use clap::Parser;
 use treesize::cli::{CliArgs, CliMode};
 
 fn main() -> ExitCode {
+    // 对比子命令先分流：保持 `treesize <PATH>` 的原有解析完全不变
+    let argv: Vec<String> = std::env::args().skip(1).collect();
+    if treesize::cli::commands::is_compare_command(&argv) {
+        return treesize::cli::commands::run(&argv);
+    }
+
     let args = CliArgs::parse();
 
     let mode = if is_double_clicked() && matches!(args.mode, CliMode::Cli) && args.path.is_none() {

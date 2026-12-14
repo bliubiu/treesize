@@ -375,7 +375,7 @@ pub(crate) fn render_snapshot_diff_panel(
 
     ui.horizontal(|ui| {
         ui.label(egui::RichText::new("旧快照：").color(theme.text_primary));
-        egui::ComboBox::from_id_source("diff_old_combo")
+        egui::ComboBox::from_id_salt("diff_old_combo")
             .selected_text(
                 diff_old_selected
                     .and_then(|id| trend.snapshots.iter().find(|s| s.id == Some(id)))
@@ -394,7 +394,7 @@ pub(crate) fn render_snapshot_diff_panel(
         ui.add_space(16.0);
 
         ui.label(egui::RichText::new("新快照：").color(theme.text_primary));
-        egui::ComboBox::from_id_source("diff_new_combo")
+        egui::ComboBox::from_id_salt("diff_new_combo")
             .selected_text(
                 diff_new_selected
                     .and_then(|id| trend.snapshots.iter().find(|s| s.id == Some(id)))

@@ -68,16 +68,20 @@ pub(crate) fn render_classify(
                 .strong(),
         );
         ui.separator();
+        // 与「按大类」表保持同构：也带可视化占比条（审查报告 U5）
         egui::Grid::new("by_ext").striped(true).show(ui, |ui| {
             ui.label("扩展名");
             ui.label("大小");
             ui.label("占比");
+            ui.label("可视化");
             ui.label("文件数");
             ui.end_row();
             for e in report.by_extension.iter().take(30) {
                 ui.label(&e.extension);
                 ui.label(egui::RichText::new(e.total_size.to_string()).family(egui::FontFamily::Monospace));
                 ui.label(egui::RichText::new(format!("{:.2}%", e.percent)).family(egui::FontFamily::Monospace));
+                // 扩展名统一用主题强调色（扩展名无类别色板）
+                widgets::bar_cell_color(ui, e.percent, max_cat_percent, theme.accent, theme);
                 ui.label(egui::RichText::new(e.file_count.to_string()).family(egui::FontFamily::Monospace));
                 ui.end_row();
             }

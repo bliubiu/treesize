@@ -29,6 +29,16 @@ pub struct ThemeColors {
     pub progress_fill: Color32,
     /// 分组标签色
     pub group_label: Color32,
+    /// 差异行底色：删除
+    pub diff_delete_bg: Color32,
+    /// 差异行底色：新增
+    pub diff_insert_bg: Color32,
+    /// 差异行底色：修改
+    pub diff_replace_bg: Color32,
+    /// 强调色按钮上的文字色（保证在 accent 底上的对比度）
+    pub on_accent: Color32,
+    /// 危险色按钮上的文字色
+    pub on_danger: Color32,
 }
 
 fn dark_theme() -> ThemeColors {
@@ -72,6 +82,15 @@ fn dark_theme() -> ThemeColors {
 
         // ── 杂项 ──
         group_label: Color32::from_rgb(84, 110, 122),
+
+        // ── 差异语义色（深色模式：低亮度底，配 theme.danger/success/warn 前景）──
+        diff_delete_bg: Color32::from_rgb(60, 18, 18),
+        diff_insert_bg: Color32::from_rgb(20, 48, 24),
+        diff_replace_bg: Color32::from_rgb(58, 40, 12),
+
+        // 深色主题 accent 为亮青，配深色文字对比最佳
+        on_accent: Color32::from_rgb(10, 14, 20),
+        on_danger: Color32::WHITE,
     }
 }
 
@@ -108,6 +127,15 @@ fn light_theme() -> ThemeColors {
         progress_fill: Color32::from_rgb(0, 131, 143),
 
         group_label: Color32::from_rgb(144, 164, 174),
+
+        // ── 差异语义色（浅色模式：浅底 + 深字，保证可读性）──
+        diff_delete_bg: Color32::from_rgb(253, 235, 235),
+        diff_insert_bg: Color32::from_rgb(232, 245, 233),
+        diff_replace_bg: Color32::from_rgb(255, 243, 224),
+
+        // 浅色主题 accent 为深青，配白色文字对比最佳
+        on_accent: Color32::WHITE,
+        on_danger: Color32::WHITE,
     }
 }
 
@@ -129,6 +157,19 @@ pub fn apply_theme(ctx: &Context, dark: bool) -> ThemeColors {
     visuals.selection.stroke = egui::Stroke::new(1.0_f32, colors.accent);
     visuals.hyperlink_color = colors.accent;
 
-    ctx.set_visuals(visuals);
+    // egui 0.30 引入 Theme 系统：set_visuals 只写入「当前主题」的样式，
+    // 而 eframe 默认 ThemePreference::System 会跟随 OS 主题并覆盖我们的配色，
+    // 导致明暗混渲染（egui 0.30 升级适配）。
+    // 处理：显式锁定主题偏好（不再跟随系统，系统检测由本应用自行实现），
+    // 并把我们的 visuals 写满 Dark/Light 两个主题，杜绝 whichever 当前主题都不落空。
+    ctx.set_theme(if dark {
+        egui::ThemePreference::Dark
+    } else {
+        egui::ThemePreference::Light
+    });
+    // 主题偏好已显式锁定；把当前调色板写满 Dark/Light 两个主题，
+    // 确保 egui 无论解析到哪个主题都不会落空回退到默认配色
+    ctx.set_visuals_of(egui::Theme::Dark, visuals.clone());
+    ctx.set_visuals_of(egui::Theme::Light, visuals);
     colors
 }

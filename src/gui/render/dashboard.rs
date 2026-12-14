@@ -57,10 +57,13 @@ pub(crate) fn render_dashboard(
             let total_dirs = stats.map(|s| s.total_dirs).unwrap_or(node.dir_count);
             let elapsed = stats.map(|s| s.elapsed_ms).unwrap_or(0);
 
-            widgets::stat_card_sized(ui, "总占用", &total_size.to_string(), theme.accent, theme, Some(200.0));
-            widgets::stat_card(ui, "文件数", &total_files.to_string(), theme.success, theme);
-            widgets::stat_card(ui, "目录数", &total_dirs.to_string(), theme.warn, theme);
-            widgets::stat_card(ui, "耗时", &format!("{} ms", elapsed), theme.text_secondary, theme);
+            // 四张卡片均分可用宽度，避免右侧大片空白（审查报告 U3）
+            let spacing = ui.spacing().item_spacing.x;
+            let card_w = ((ui.available_width() - 3.0 * spacing) / 4.0).max(120.0);
+            widgets::stat_card_sized(ui, "总占用", &total_size.to_string(), theme.accent, theme, Some(card_w));
+            widgets::stat_card_sized(ui, "文件数", &total_files.to_string(), theme.success, theme, Some(card_w));
+            widgets::stat_card_sized(ui, "目录数", &total_dirs.to_string(), theme.warn, theme, Some(card_w));
+            widgets::stat_card_sized(ui, "耗时", &format!("{} ms", elapsed), theme.text_secondary, theme, Some(card_w));
         });
 
         ui.add_space(8.0);
@@ -166,11 +169,11 @@ fn render_volume_reconciliation(
                 egui::RichText::new(format!("不可读目录：{} 个（点击展开）", r.total_unreadable))
                     .color(theme.warn),
             )
-            .id_source("volume_unreadable_dirs")
+            .id_salt("volume_unreadable_dirs")
             .show(ui, |ui| {
                 egui::ScrollArea::vertical()
                     .max_height(180.0)
-                    .id_source("volume_unreadable_scroll")
+                    .id_salt("volume_unreadable_scroll")
                     .show(ui, |ui| {
                         for entry in &r.unreadable {
                             ui.horizontal(|ui| {
@@ -227,7 +230,7 @@ fn render_signature_bar(ui: &mut egui::Ui, node: &FileNode, theme: &ThemeColors,
         return;
     }
 
-    let available = ui.available_width().min(800.0);
+    let available = ui.available_width();
     let bar_height = 36.0;
     let (rect, response) = ui.allocate_exact_size(Vec2::new(available, bar_height), egui::Sense::hover());
 
@@ -290,7 +293,7 @@ fn render_signature_bar(ui: &mut egui::Ui, node: &FileNode, theme: &ThemeColors,
                 let color = Color32::from_rgb(r, g, b);
                 let percent = (child.size.0 as f64 / node.size.0 as f64) * 100.0;
                 ui.horizontal(|ui| {
-                    widgets::painter_dot_color(ui, color);
+                    widgets::painter_dot(ui, color);
                     ui.label(&child.name);
                     ui.label(
                         egui::RichText::new(format!("{} · {:.1}%", child.size, percent))
@@ -384,7 +387,8 @@ fn render_quick_insights(
                     } else {
                         // 未分析（用户尚未切换到「重复文件」页）：给出引导，而非整行消失
                         ui.label(egui::RichText::new("重复文件").color(theme.text_secondary));
-                        ui.label(egui::RichText::new("未分析（切换到「重复文件」页）").color(theme.text_dim));
+                        // 文案保持短小，避免在窄窗口/高 DPI 下括号被拆行（审查报告 U4）
+                        ui.label(egui::RichText::new("未分析 · 见「重复文件」页").color(theme.text_dim));
                         ui.end_row();
                     }
 

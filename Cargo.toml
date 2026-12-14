@@ -22,9 +22,12 @@ stacker = "0.1"
 clap = { version = "4.5", features = ["derive", "cargo"] }
 
 # GUI 框架
-eframe = { version = "0.27", default-features = false, features = ["default_fonts", "glow", "persistence"] }
-egui = "0.27"
-egui_extras = { version = "0.27", features = ["syntect"] }
+# 版本上限说明：egui 0.31+ 的 MSRV 为 1.81+（0.32 起 1.85，0.34 起 1.92，0.36 起 1.95），
+# 本项目锁定 MSRV 1.80，故停在与之一致的 0.30（已消除旧 winit 0.29/glutin 0.31 的 future-incompat）。
+# MSRV 提升策略见 docs/11 审查报告 F1。
+eframe = { version = "0.30", default-features = false, features = ["default_fonts", "glow", "persistence"] }
+egui = "0.30"
+egui_extras = { version = "0.30", features = ["syntect"] }
 
 # 序列化
 serde = { version = "1", features = ["derive"] }
@@ -62,6 +65,21 @@ rfd = "0.14"
 
 # 系统信息（内存监控）
 sysinfo = "0.32"
+
+# 文本差异对比（行级 + 行内高亮）
+# 说明：similar 3.x 需要 rustc 1.85，本项目 MSRV 为 1.80，故锁定 2.7。
+#       2.7 提供 Myers/Patience/LCS 与 inline 高亮，已满足需求；
+#       Histogram 算法（3.x）留待 MSRV 提升后再启用。
+similar = { version = "2.7.0", features = ["inline", "unicode"] }
+
+# 文本编码识别与解码（UTF-16 / GBK / GB18030 等）
+encoding_rs = "0.8.35"
+chardetng = "1.0.0"
+
+# 大文件内存映射（避免整文件读入堆）
+memmap2 = "0.9.12"
+filetime = "0.2"
+trash = "5"
 
 # Windows API（控制台分配、MFT 直接读取、USN Journal 增量扫描）
 [target.'cfg(target_os = "windows")'.dependencies]

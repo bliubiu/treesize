@@ -31,7 +31,7 @@ pub fn run(args: &CliArgs) -> Result<()> {
     if let Err(e) = eframe::run_native(
         "treesize",
         native_options,
-        Box::new(move |cc| Box::new(app::TreeSizeApp::new(cc, options))),
+        Box::new(move |cc| Ok(Box::new(app::TreeSizeApp::new(cc, options)))),
     ) {
         return Err(crate::domain::error::DomainError::ScanFailed(format!(
             "GUI 启动失败：{e}"

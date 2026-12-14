@@ -3,6 +3,7 @@
 //! 使用 clap 解析参数，编排扫描与报表生成。
 
 pub mod args;
+pub mod commands;
 pub mod output;
 
 use std::path::{Path, PathBuf};

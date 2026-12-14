@@ -26,6 +26,7 @@ use serde::Serialize;
 
 use crate::domain::file_node::FileNode;
 use crate::domain::value_objects::ByteSize;
+use crate::infrastructure::hashing::{hash_file as compute_hash, hash_head as compute_head_hash};
 
 // ─── 专用线程池 ────────────────────────────────────────────────────────────
 
@@ -324,35 +325,8 @@ impl DuplicateService {
 }
 
 // ─── 哈希计算 ──────────────────────────────────────────────────────────────
+// 具体实现见 `infrastructure/hashing.rs`，此处只是为既有调用点保留别名。
 
-/// 计算文件头部哈希（读取前 `head_size` 字节）
-fn compute_head_hash(path: &PathBuf, head_size: u64) -> std::io::Result<String> {
-    use std::io::Read;
-    let mut file = std::fs::File::open(path)?;
-    let mut hasher = blake3::Hasher::new();
-    let mut buf = vec![0u8; head_size as usize];
-    let n = file.read(&mut buf)?;
-    if n > 0 {
-        hasher.update(&buf[..n]);
-    }
-    Ok(hasher.finalize().to_hex().to_string())
-}
-
-/// 计算文件完整 blake3 哈希
-fn compute_hash(path: &PathBuf) -> std::io::Result<String> {
-    use std::io::Read;
-    let mut file = std::fs::File::open(path)?;
-    let mut hasher = blake3::Hasher::new();
-    let mut buf = [0u8; 256 * 1024];
-    loop {
-        let n = file.read(&mut buf)?;
-        if n == 0 {
-            break;
-        }
-        hasher.update(&buf[..n]);
-    }
-    Ok(hasher.finalize().to_hex().to_string())
-}
 
 // ─── 测试 ──────────────────────────────────────────────────────────────────
 

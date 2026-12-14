@@ -147,6 +147,16 @@ fn is_same_or_child(path: &str, mount: &str) -> bool {
 /// `path` 是否为一个可识别的卷根
 pub fn is_volume_root(path: &Path) -> bool { volume_of(path).is_some_and(|v| v.root == normalize_path(path)) }
 
+/// `path` 所在卷的可用空间；路径尚不存在时也能判定（按挂载点前缀匹配）。
+pub fn free_bytes_at(path: &Path) -> Option<u64> {
+    let absolute = if path.is_absolute() {
+        path.to_path_buf()
+    } else {
+        std::env::current_dir().ok()?.join(path)
+    };
+    volume_of(&absolute).map(|v| v.free)
+}
+
 /// 构造卷级对账；仅当 `path` 是卷根且能读到卷信息时返回 `Some`。
 ///
 /// `accounted_bytes` 取扫描结果的总大小，`apparent_size` 为本次扫描的口径。

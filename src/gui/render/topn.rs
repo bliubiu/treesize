@@ -45,7 +45,7 @@ pub(crate) fn render_topn(
         if ui
             .add(
                 egui::Slider::new(&mut top_n_f, 10.0..=10_000.0)
-                    .clamp_to_range(true)
+                    .clamping(egui::SliderClamping::Always)
                     .text("个"),
             )
             .changed()

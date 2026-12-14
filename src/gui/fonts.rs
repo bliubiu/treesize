@@ -25,7 +25,7 @@ fn load_monospace_font(fonts: &mut FontDefinitions) {
     for (path, name) in candidates.iter() {
         if let Ok(data) = std::fs::read(path) {
             let font_id = name.to_string();
-            fonts.font_data.insert(font_id.clone(), FontData::from_owned(data));
+            fonts.font_data.insert(font_id.clone(), FontData::from_owned(data).into());
             fonts
                 .families
                 .entry(FontFamily::Monospace)
@@ -85,7 +85,7 @@ fn load_chinese_font(fonts: &mut FontDefinitions) {
 
 fn register_font(fonts: &mut FontDefinitions, name: &str, data: Vec<u8>) {
     let font_id = name.to_string();
-    fonts.font_data.insert(font_id.clone(), FontData::from_owned(data));
+    fonts.font_data.insert(font_id.clone(), FontData::from_owned(data).into());
     fonts
         .families
         .entry(FontFamily::Proportional)

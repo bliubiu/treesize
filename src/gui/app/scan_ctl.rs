@@ -168,6 +168,26 @@ impl TreeSizeApp {
         let s = self.state.lock().unwrap();
         s.cancel.cancel();
     }
+
+    /// 审查报告 U8：扫描完成后重置树形展开集，并默认展开根与根的一级子目录，
+    /// 让用户首眼即看到内容而非"只有根一行"。
+    pub(super) fn seed_tree_expansion(&mut self, snapshot: &super::Snapshot) {
+        if let Some(node) = &snapshot.node {
+            self.expanded_paths.clear();
+            self.expanded_paths.extend(seed_expanded_keys(node));
+        }
+    }
+}
+
+/// 纯函数：树形视图的初始展开键集合 = 根自身 + 根下"可展开"（目录且非空）的一级子目录。
+///
+/// 根自身的 key 必须包含：`render_tree_node` 只有在根 key 命中展开集时才渲染子层。
+fn seed_expanded_keys(root: &crate::domain::FileNode) -> Vec<String> {
+    let mut keys = vec![root.path.to_string_lossy().to_string()];
+    keys.extend(root.children.iter().filter(|c| c.is_dir() && !c.children.is_empty()).map(|c| {
+        c.path.to_string_lossy().to_string()
+    }));
+    keys
 }
 
 fn create_scan_engine(
@@ -205,5 +225,50 @@ fn create_scan_engine(
         let _ = engine_type; // 非 Windows 始终用 Fs
         tracing::info!("GUI 使用 FsScanEngine（文件系统遍历）");
         Arc::new(FsScanEngine::new())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::seed_expanded_keys;
+    use crate::domain::FileNode;
+
+    #[test]
+    fn seed_expands_root_and_first_level_dirs() {
+        let mut root = FileNode::new_dir(PathBuf::from("C:/data"), None);
+        let mut sub = FileNode::new_dir(PathBuf::from("C:/data/sub"), None);
+        sub.children.push(FileNode::new_dir(PathBuf::from("C:/data/sub/leaf"), None));
+        root.children.push(sub);
+        root.children.push(FileNode::new_dir(PathBuf::from("C:/data/empty_dir"), None));
+        // 空目录也 push 一个文件使其非空，便于区分
+        root.children[1].children.push(FileNode::new_dir(PathBuf::from("C:/data/empty_dir/x"), None));
+
+        let keys = seed_expanded_keys(&root);
+        assert_eq!(keys.len(), 3, "根 + 两个一级目录都应展开");
+        assert!(keys.contains(&"C:/data".to_string()));
+        assert!(keys.contains(&"C:/data/sub".to_string()));
+        assert!(keys.contains(&"C:/data/empty_dir".to_string()));
+        // 二级不应出现
+        assert!(!keys.iter().any(|k| k.contains("leaf")));
+    }
+
+    #[test]
+    fn seed_skips_file_children_and_empty_dirs() {
+        let mut root = FileNode::new_dir(PathBuf::from("C:/root"), None);
+        root.children.push(FileNode::new_file(PathBuf::from("C:/root/a.txt"), 100, None));
+        root.children.push(FileNode::new_dir(PathBuf::from("C:/root/empty"), None));
+
+        let keys = seed_expanded_keys(&root);
+        assert_eq!(keys.len(), 1, "只有根自身：文件子项与空目录不应展开");
+        assert_eq!(keys[0], "C:/root");
+    }
+
+    #[test]
+    fn seed_with_file_root_returns_only_root_key() {
+        let file_root = FileNode::new_file(PathBuf::from("C:/a.txt"), 1, None);
+        let keys = seed_expanded_keys(&file_root);
+        assert_eq!(keys, vec!["C:/a.txt".to_string()]);
     }
 }

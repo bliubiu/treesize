@@ -31,9 +31,70 @@
   - 选择 USN 而非 `ReadDirectoryChangesW` 递归监听：一次查询覆盖整卷、内核维护、
     不会耗尽句柄或丢事件；新增 4 个单元测试覆盖 USN 变化判定
 - 扫描引擎对比分析文档 `docs/06-扫描引擎对比分析.md`
+- **文件与目录对比（P1 只读）**
+  - 领域模型 `domain/diff/{text,compare,ports}.rs`：行/行内片段、差异段与 unified 导出；
+    目录条目六态、配对键、大小/时间/哈希三档比较阶梯、子树差异计数向祖先传播
+  - 应用服务 `application/{content_diff_service,dir_diff_service}.rs`：
+    内容对比负责二进制/超限降级，目录对比负责枚举→配对→并行比较→汇总
+  - 基础设施 `infrastructure/{text_source,line_diff_engine,fs_entry_source,hashing}.rs`：
+    BOM/UTF-16/编码猜测/mmap、`similar 2.7` 适配与字符级行内细化、复用 `dir_reader` 的枚举、
+    BLAKE3 哈希（重复文件扫描改为共用同一实现）
+  - CLI 新增 `treesize diff` / `treesize diff-dir`：支持 unified / side-by-side / JSON / CSV，
+    `stdout` 只放差异本体，口径回显写 `stderr`；退出码 0 无差异 / 1 有差异 / 2 失败
+  - GUI 新增「对比」Tab：文件并排虚拟滚动 + 行内高亮 + F8 差异导航；目录六态列表，
+    点击差异文件打开独立并排窗口；比较在后台线程执行，不阻塞 UI
+  - `hash` 口径不再沿用 mtime 的"时间接近即相同"捷径：大小、时间都相同但内容被替换的文件
+    也能被哈希捕获（新增回归测试 `hash_mode_catches_same_size_same_time_change`）
+  - 新增 34 项对比相关测试（领域 17、应用 11、CLI 集成 6），`tests/cli_compare.rs`
+    覆盖退出码、JSON 结构、二进制降级、目录状态与过滤、hash 口径 CSV
+- 文件与目录对比实现说明文档 `docs/09-文件与目录对比功能实现说明.md`
+- **目录同步（P2：Update / Mirror）**
+  - 领域 `domain/sync.rs`：`SyncMode` / `DeleteMode` / `ConflictPolicy` / `SafetyPolicy`、
+    七种动作与 0–4 执行阶段、风险分级、纯函数 `build_plan` 生成可复核计划
+  - 安全阀：源为空、路径嵌套、空间不足、删除超阈值（`max(20, 目标条目 5%)`）、类型冲突；
+    分别由 `--allow-empty-source` / `--force` / `--allow-type-replace` 控制
+  - 执行器 `infrastructure/sync_executor.rs`：同目录临时文件 + `sync_all` + 可选 BLAKE3 复核 + rename；
+    覆盖前按策略删除（默认回收站，**回收站不可用即报错，不降级为永久删除**）；
+    回设源 mtime；Windows 长路径统一 `\\?\` 前缀
+  - 应用 `application/sync_service.rs`：目标不存在时按空目录生成计划（支持首次同步到新目录）、
+    可用空间预检、逐条进度回调、`--on-error=continue|stop`、可取消
+  - CLI `treesize sync SOURCE TARGET`：默认 update + dry-run，`--execute` 才写盘；
+    支持 `--report` JSON 与 `--audit` JSONL（不含文件内容）；退出码 0/1/2
+  - GUI 对比页新增「同步…」：生成计划 → 逐条勾选 → 二次确认 → 后台执行与实时进度，可取消
+  - 新增 28 项同步测试（领域 11、执行器 4、应用 5、CLI 集成 6、GUI 无头渲染 2）
+- 同步功能实现说明文档 `docs/10-同步功能实现说明.md`
 
 ### 变更
 
+- **egui / eframe / egui_extras 0.27 → 0.30（F1 依赖升级）**
+  - 选版依据：egui 0.31+ 的 MSRV 为 1.81+（0.32 起 1.85，0.34 起 1.92，0.36 起 1.95），本项目锁定 MSRV 1.80，0.30 为可达的最高版本；顺带完成 winit 0.29 → 0.30
+  - API 适配：`FontData` 入表改 `Arc<FontData>`；`Label::wrap(false)` → `wrap_mode(TextWrapMode::Extend)`；`DragValue::clamp_range` → `range`；`Slider::clamp_to_range` → `clamping(SliderClamping::Always)`；`from_id_source`/`id_source` → `from_id_salt`/`id_salt`；eframe app creator 回调改为返回 `Result`
+  - **主题系统适配（关键）**：egui 0.30 引入 Theme 系统，eframe 默认 `ThemePreference::System` 与手写 `set_visuals` 冲突导致明暗混渲染；`apply_theme` 改为先 `set_theme` 显式锁定主题、再把调色板写满 Dark/Light 两个主题
+  - 残留说明：clippy 仍提示 glutin 0.32/winit 0.30 的 future-incompat，为上游 **build script 宏分号 lint**（rust issue #79813），winit 0.31（beta）修复；而支持 winit 0.31 的 egui 版本 MSRV ≥ 1.92，待 MSRV 策略调整后随 egui 升级消除
+  - 验证：`cargo test` 225 全绿、clippy 自身零告警、GUI 冒烟（仪表盘/对比页并排高亮/设置面板）全部正常
+- **`gui/app.rs` 拆分重构（F8）**：1446 → 499 行（回到 500 行警戒线内），纯搬移零逻辑改动：
+  - `gui/app/tabs.rs`：Tab 枚举、分组标签、TopFilesSortBy（对外路径 `crate::gui::app` 保持不变）
+  - `gui/app/repaint.rs`：帧调度纯函数 + 4 个测试
+  - `gui/app/chrome.rs`：工具栏/设置窗口/删除确认/状态栏/Tab 栏 + `detect_system_dark_mode`/`delete_path`
+  - `gui/app/collect_panel.rs`：收集面板渲染与收集操作 + `dir_size_recursive` 及其测试
+  - `gui/app/views.rs`：各 Tab 渲染入口的分发层
+- **GUI 审查整改（docs/11 报告 U1-U9/F2-F7/F9）**
+  - Tab 栏重排为「核心视图 | 数据分析 | 维护管理」连续分组，「数据分析」「维护管理」标签不再重复出现
+  - Tab 徽标为 0 时不再显示（收集/分类/重复/浪费四处）
+  - 仪表盘四张统计卡片均分铺满整行宽度；「空间分布 Top 8」条形图取消 800px 限宽，占满可用宽度
+  - 快速洞察「重复文件：未分析」文案缩短，窄窗口下不再拆行
+  - 「按扩展名」表补齐「可视化」占比条列，与「按大类」表结构一致
+  - 新增主题槽位 `on_accent` / `on_danger`，替换工具栏扫描按钮与两处删除按钮的硬编码白色文字（深色主题下扫描按钮对比度同步改善）
+  - 清理 `widgets.rs` 死代码（`_format_thousands`、`painter_dot_color` 纯委托别名）
+  - `cargo clippy --fix` + 手动修复 7 条风格告警（sync_panel 测试改结构体更新语法等），`--all-targets` 现零告警
+  - **设置面板改造（U7）**：由悬浮 `egui::Window` 改为右侧可拖宽 `SidePanel`（默认 340、280-480 可调），
+    不再覆盖 Tab 栏，也不再有「折叠成 ▶ 设置」的困惑态
+  - **树形视图默认展开（U8）**：扫描完成后自动展开根与一级子目录（`seed_expanded_keys` 纯函数 + 3 个单测），
+    首扫不再「只见根一行」；二次展开/折叠仍由用户控制
+  - **字体信息移入设置面板（U9）**：状态栏不再常驻「Noto Sans SC …px」；设置面板字体行
+    改为显示「字体：Noto Sans SC (内嵌) · 16px」，随缩放滑条实时更新
+  - GUI 冒烟复验：扫描 Documents 后树形页根与一级目录自动展开、设置面板侧边停靠不遮 Tab 栏、状态栏无字体信息
+- **修复对比页工具栏右侧按钮被挤出窗口**：路径框宽度改为先扣掉「两个浏览按钮 + 交换按钮 + 4 段间距」再对半分；「开始对比 / 同步…」移到「对比目标」行右侧，不再与算法选项争抢同一行宽度；新增布局计算与无头渲染测试
 - **MFT 引擎修复非驻留属性列表读取失败的根因：卷设备句柄 `ReadFile` 要求长度为扇区倍数**
   - 诊断证据：所有失败读取的长度（如 15200、424、320 字节）均非 512 倍数，且偏移全部簇对齐；
     同一句柄按簇对齐长度连读 1.67 GB 的 $MFT 主体完全正常
@@ -62,6 +123,7 @@
   - 删除 `gui/sunburst.rs` 及 `Tab::Sunburst` 全部枚举、渲染与徽标分支
   - GUI 顶部导航不再显示「环形图」Tab，Treemap 视图保留
 - MSRV 提升至 Rust 1.80
+- 重复文件扫描的哈希实现迁移至 `infrastructure/hashing.rs`，与目录对比共用同一套 BLAKE3 逻辑
 
 ### 修复
 
